@@ -1,0 +1,224 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Claude Live</title>
+<style>
+  :root {
+    --bg: #000;
+    --panel: #020a04;
+    --line: #0f3d1c;
+    --dim: #1f7a3a;
+    --mid: #39c868;
+    --hi: #00ff41;
+    --glow: #9cffb0;
+    --warn: #e0ff66;
+    --bad: #ff5f5f;
+  }
+  * { box-sizing: border-box; }
+  html, body {
+    margin: 0; background: var(--bg); color: var(--mid);
+    font: 12px/1.45 "JetBrainsMono Nerd Font Mono", "JetBrains Mono", Menlo, monospace;
+  }
+  header { position: relative; height: 64px; overflow: hidden; border-bottom: 1px solid var(--line); }
+  #rain { position: absolute; inset: 0; width: 100%; height: 100%; }
+  header h1 {
+    position: absolute; left: 12px; bottom: 8px; margin: 0;
+    font-size: 15px; letter-spacing: .25em; color: var(--hi);
+    text-shadow: 0 0 6px var(--hi), 0 0 14px #00ff4166;
+  }
+  header .clock { position: absolute; right: 12px; bottom: 10px; color: var(--dim); }
+  main { padding: 8px 10px 24px; }
+  h2 {
+    font-size: 10px; letter-spacing: .3em; color: var(--dim); font-weight: normal;
+    margin: 18px 0 8px; display: flex; gap: 8px; align-items: center;
+  }
+  h2::after { content: ""; flex: 1; border-top: 1px dashed var(--line); }
+  .card { border: 1px solid var(--line); background: var(--panel); padding: 8px 10px; margin-bottom: 8px; }
+  .card.busy { border-color: var(--dim); box-shadow: 0 0 10px #00ff4122 inset; }
+  .row { display: flex; justify-content: space-between; gap: 8px; }
+  .name { color: var(--hi); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .muted { color: var(--dim); }
+  .title { color: var(--glow); margin: 2px 0 6px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .status::before { content: "● "; }
+  .status.busy { color: var(--hi); animation: pulse 1.2s infinite; }
+  .status.wait { color: var(--warn); }
+  .status.idle { color: var(--dim); }
+  @keyframes pulse { 50% { opacity: .35; } }
+  .bar { height: 6px; background: #031a0a; border: 1px solid var(--line); margin: 6px 0 2px; }
+  .bar > i { display: block; height: 100%; background: var(--hi); box-shadow: 0 0 6px var(--hi); }
+  .bar.warn > i { background: var(--warn); box-shadow: 0 0 6px var(--warn); }
+  .bar.bad > i { background: var(--bad); box-shadow: 0 0 6px var(--bad); }
+  .stats { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; }
+  .stat { border: 1px solid var(--line); background: var(--panel); padding: 6px 8px; }
+  .stat b { display: block; font-size: 17px; color: var(--hi); font-weight: normal; text-shadow: 0 0 6px #00ff4166; }
+  .stat span { font-size: 10px; color: var(--dim); letter-spacing: .1em; }
+  .hours { display: flex; align-items: flex-end; gap: 2px; height: 56px; margin-top: 8px; }
+  .hours i { flex: 1; background: var(--dim); min-height: 1px; }
+  .hours i.now { background: var(--hi); box-shadow: 0 0 6px var(--hi); }
+  .axis { display: flex; justify-content: space-between; font-size: 9px; color: var(--dim); }
+  .tool { display: grid; grid-template-columns: 92px 1fr 34px; gap: 6px; align-items: center; margin: 3px 0; }
+  .tool .t { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .tool .b { height: 8px; background: var(--dim); }
+  .tool .n { text-align: right; color: var(--hi); }
+  .agent { padding: 5px 0; border-bottom: 1px dashed var(--line); }
+  .agent .d { color: var(--glow); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .empty { color: var(--dim); font-style: italic; }
+  .err { color: var(--bad); }
+</style>
+</head>
+<body>
+<header>
+  <canvas id="rain"></canvas>
+  <h1>CLAUDE//LIVE</h1>
+  <div class="clock" id="clock"></div>
+</header>
+<main>
+  <h2>SESSIONS</h2>
+  <div id="sessions"></div>
+
+  <h2>TODAY</h2>
+  <div class="stats" id="stats"></div>
+  <div class="hours" id="hours"></div>
+  <div class="axis"><span>00</span><span>06</span><span>12</span><span>18</span><span>23</span></div>
+
+  <h2>TOOLS TODAY</h2>
+  <div id="tools"></div>
+
+  <h2>AGENTS</h2>
+  <div id="agents"></div>
+</main>
+<script>
+const $ = (id) => document.getElementById(id);
+const esc = (s) => String(s ?? "").replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" })[c]);
+const fmt = (n) => n >= 1e6 ? (n / 1e6).toFixed(1) + "M" : n >= 1e3 ? (n / 1e3).toFixed(1) + "k" : String(n || 0);
+
+function ago(iso) {
+  if (!iso) { return ""; }
+  const s = Math.max(0, (Date.now() - new Date(iso).getTime()) / 1000);
+  if (s < 60) { return Math.round(s) + "s"; }
+  if (s < 3600) { return Math.round(s / 60) + "m"; }
+  if (s < 86400) { return Math.round(s / 3600) + "h"; }
+  return Math.round(s / 86400) + "d";
+}
+
+function statusClass(status) {
+  const s = (status || "").toLowerCase();
+  if (/(busy|work|run|stream|think|tool)/.test(s)) { return "busy"; }
+  if (/(wait|permission|ask|block)/.test(s)) { return "wait"; }
+  return "idle";
+}
+
+function renderSessions(list) {
+  if (!list.length) {
+    $("sessions").innerHTML = '<div class="empty">no live sessions</div>';
+    return;
+  }
+  $("sessions").innerHTML = list.map((s) => {
+    const pct = Math.min(100, Math.round((s.context / s.window) * 100));
+    const level = pct >= 85 ? "bad" : pct >= 65 ? "warn" : "";
+    const cls = statusClass(s.status);
+    return `<div class="card ${cls === "busy" ? "busy" : ""}">
+      <div class="row"><span class="name">${esc(s.project)}${s.branch ? " <span class='muted'>⎇ " + esc(s.branch) + "</span>" : ""}</span>
+        <span class="status ${cls}">${esc(s.status || "idle")}</span></div>
+      ${s.title ? `<div class="title">${esc(s.title)}</div>` : ""}
+      <div class="bar ${level}"><i style="width:${pct}%"></i></div>
+      <div class="row muted"><span>ctx ${fmt(s.context)} / ${fmt(s.window)} · ${pct}%</span><span>${esc((s.model || "").replace("claude-", ""))}</span></div>
+      <div class="row muted"><span>${s.lastTool ? "last: " + esc(s.lastTool) : ""}</span><span>${fmt(s.output)} out · ${ago(s.lastAt)}</span></div>
+    </div>`;
+  }).join("");
+}
+
+function renderToday(d) {
+  const t = d.totals;
+  const cacheIn = (t.cache_read || 0) + (t.cache_write || 0) + (t.input || 0);
+  const hitRate = cacheIn ? Math.round(((t.cache_read || 0) / cacheIn) * 100) : 0;
+  const stats = [
+    [fmt(t.output), "OUTPUT TOKENS"],
+    [fmt(cacheIn), "INPUT TOKENS"],
+    [hitRate + "%", "CACHE HITS"],
+    [String(t.turns || 0), "MODEL TURNS"],
+    [String(d.sessionsToday), "SESSIONS"],
+    [String(d.agents.filter((a) => new Date(a.at).toDateString() === new Date().toDateString()).length), "AGENTS"],
+  ];
+  $("stats").innerHTML = stats.map(([v, l]) => `<div class="stat"><b>${v}</b><span>${l}</span></div>`).join("");
+
+  const max = Math.max(1, ...d.hours);
+  const hour = new Date().getHours();
+  $("hours").innerHTML = d.hours.map((v, h) =>
+    `<i class="${h === hour ? "now" : ""}" style="height:${Math.round((v / max) * 100)}%" title="${h}:00 · ${fmt(v)} output tokens"></i>`).join("");
+}
+
+function renderTools(tools) {
+  if (!tools.length) {
+    $("tools").innerHTML = '<div class="empty">no tool calls yet</div>';
+    return;
+  }
+  const max = tools[0][1];
+  $("tools").innerHTML = tools.map(([name, n]) =>
+    `<div class="tool"><span class="t">${esc(name.replace(/^mcp__/, ""))}</span><span class="b" style="width:${(n / max) * 100}%"></span><span class="n">${n}</span></div>`).join("");
+}
+
+function renderAgents(agents) {
+  if (!agents.length) {
+    $("agents").innerHTML = '<div class="empty">no agents yet</div>';
+    return;
+  }
+  $("agents").innerHTML = agents.map((a) => `<div class="agent">
+    <div class="row"><span class="status ${a.finished ? "idle" : "busy"}">${esc(a.type)}</span><span class="muted">${ago(a.at)}</span></div>
+    <div class="d">${esc(a.description)}</div>
+    <div class="muted">${esc((a.model || "").replace("claude-", ""))}</div>
+  </div>`).join("");
+}
+
+async function tick() {
+  try {
+    const d = await (await fetch("/api/state", { cache: "no-store" })).json();
+    renderSessions(d.sessions);
+    renderToday(d);
+    renderTools(d.tools);
+    renderAgents(d.agents);
+  } catch (e) {
+    $("sessions").innerHTML = '<div class="err">panel server not answering</div>';
+  }
+}
+
+function clock() {
+  $("clock").textContent = new Date().toLocaleTimeString([], { hour: "2-digit", minute: "2-digit", second: "2-digit" });
+}
+
+function rain() {
+  const c = $("rain");
+  const ctx = c.getContext("2d");
+  const size = 11;
+  const glyphs = "ｱｲｳｴｵｶｷｸｹｺｻｼｽｾｿﾀﾁﾂﾃﾄ0123456789CLAUDE";
+  let drops = [];
+  function resize() {
+    c.width = c.clientWidth;
+    c.height = c.clientHeight;
+    drops = Array.from({ length: Math.ceil(c.width / size) }, () => Math.random() * -20);
+  }
+  resize();
+  addEventListener("resize", resize);
+  setInterval(() => {
+    if (document.hidden) { return; }
+    ctx.fillStyle = "rgba(0,0,0,0.14)";
+    ctx.fillRect(0, 0, c.width, c.height);
+    ctx.font = size + "px monospace";
+    drops.forEach((y, i) => {
+      ctx.fillStyle = Math.random() > 0.95 ? "#9cffb0" : "#0d6b2a";
+      ctx.fillText(glyphs[(Math.random() * glyphs.length) | 0], i * size, y * size);
+      drops[i] = y * size > c.height && Math.random() > 0.96 ? 0 : y + 1;
+    });
+  }, 90);
+}
+
+rain();
+clock();
+setInterval(clock, 1000);
+tick();
+setInterval(tick, 3000);
+</script>
+</body>
+</html>
