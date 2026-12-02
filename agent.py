@@ -6,6 +6,7 @@
 
 - Draws a random fractal background for every new session on the Claude Matrix profile.
 - Serves the Claude Live panel and registers it in iTerm's Toolbelt.
+- Opens the panel when Claude Code starts in the tab in front of you.
 
 launchd keeps it running (see launchd/agent.plist). It exits when iTerm stops answering,
 and launchd starts a fresh copy.
@@ -25,6 +26,7 @@ DATA = os.path.expanduser("~/Library/Application Support/claude-matrix")
 TABS = os.path.join(DATA, "tabs")
 KEEP = 30  # newest tab images to keep on disk
 PORT = int(os.environ.get("CLAUDE_MATRIX_PORT", "47821"))
+AUTO_PANEL = os.environ.get("CLAUDE_MATRIX_AUTO_PANEL", "1") != "0"
 
 
 def prune() -> None:
@@ -62,13 +64,52 @@ async def main(connection: iterm2.Connection) -> None:
             pass  # tab closed while drawing
         await loop.run_in_executor(None, prune)
 
-    await iterm2.EachSessionOnceMonitor.async_foreach_session_create_task(app, on_session)
+    # This call watches for new sessions forever, so it runs as a task beside the loop below
+    new_sessions = asyncio.create_task(
+        iterm2.EachSessionOnceMonitor.async_foreach_session_create_task(app, on_session)
+    )
 
-    # A dropped connection does not end the monitor, so check that iTerm still answers.
+    async def runs_claude(session: iterm2.Session) -> bool:
+        command = await session.async_get_variable("commandLine") or ""
+        return os.path.basename(command.split(" ")[0]) == "claude"
+
+    async def reveal_panel() -> None:
+        state = await iterm2.MainMenu.async_get_menu_item_state(connection, "Show Toolbelt")
+        if not state.checked:
+            await iterm2.MainMenu.async_select_menu_item(connection, "Show Toolbelt")
+        await iterm2.tool.async_register_web_view_tool(
+            connection, "Claude", "com.claude-matrix.panel", True, f"http://127.0.0.1:{PORT}/"
+        )
+
+    # Sessions whose Claude run already opened the panel. Each new run opens it once, so closing
+    # the Toolbelt by hand sticks until Claude starts again.
+    revealed: set[str] = set()
+
+    async def watch_claude() -> None:
+        for session_id in list(revealed):
+            session = app.get_session_by_id(session_id)
+            if session is None or not await runs_claude(session):
+                revealed.discard(session_id)
+        window = app.current_terminal_window
+        if window is None or window.current_tab is None:
+            return
+        for session in window.current_tab.sessions:
+            if session.session_id not in revealed and await runs_claude(session):
+                revealed.add(session.session_id)
+                await reveal_panel()
+
+    # The app object does not follow tab switches or new tabs by itself, so refresh it each tick.
+    # The refresh doubles as a health check: a dropped connection does not end the monitor, so
+    # exit when iTerm stops answering and let launchd start a fresh copy.
     while True:
-        await asyncio.sleep(20)
+        await asyncio.sleep(2)
+        if new_sessions.done():
+            os._exit(1)  # the session monitor died with the connection
         try:
             await asyncio.wait_for(app.async_refresh(), timeout=10)
+            if AUTO_PANEL:
+                await asyncio.wait_for(app.async_refresh_focus(), timeout=10)
+                await asyncio.wait_for(watch_claude(), timeout=10)
         except Exception:
             os._exit(1)
 

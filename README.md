@@ -11,7 +11,8 @@ A green phosphor iTerm2 setup for working with Claude Code.
 - **Claude Live**, a panel in iTerm's Toolbelt. It shows your open Claude Code sessions (status,
   branch, title, context use, model, last tool), today's tokens, cache hits and output per hour,
   the tools used most, and the latest agents. It reads Claude Code's local files under
-  `~/.claude`, and nothing leaves your machine.
+  `~/.claude`, and nothing leaves your machine. It opens by itself when Claude Code starts in the
+  tab in front of you.
 
 ## Requirements
 
@@ -47,8 +48,9 @@ The installer:
    **Set as Default**. New tabs now use it.
 2. **Allow the script.** The first time the agent connects, iTerm asks whether to allow it.
    Choose **Always Allow**.
-3. **Open the panel.** View → Toolbelt → **Show Toolbelt**, then tick **Claude** in the
-   **Toolbelt** menu.
+3. **Check the panel.** Start `claude` in a tab: the Toolbelt opens with the Claude panel within
+   about 2 seconds. To open it by hand, use View → Toolbelt → **Show Toolbelt**, then tick
+   **Claude** in the **Toolbelt** menu.
 
 ### 3. Finish in Claude Code
 
@@ -70,6 +72,7 @@ when it needs a permission or finishes a turn in a tab you are not looking at.
 | Background strength | Settings → Profiles → Window → **Blend**. Right is darker |
 | Fractal brightness | `MAX_BRIGHTNESS` in `claude_matrix/fractals.py`, then reinstall |
 | Panel port | `CLAUDE_MATRIX_PORT` in the agent's environment. The default is `47821` |
+| Panel opening by itself | It opens once per Claude run, so closing it sticks until Claude starts again. Set `CLAUDE_MATRIX_AUTO_PANEL=0` in the agent's environment to turn it off |
 | Images kept on disk | `KEEP` in `agent.py`, 30 by default |
 
 After changing a file, run `./install.sh` again. It updates the profile in place and restarts
@@ -128,6 +131,7 @@ It:
 - watches for new sessions on the profile, draws a fractal for each in a worker process, and sets
   it as that session's own background
 - serves the panel on `127.0.0.1:47821` and registers it as a Toolbelt tool
+- checks the tab in front of you every 2 seconds, and opens the panel when Claude Code starts there
 - exits when iTerm stops answering, so launchd starts a fresh copy within 30 seconds
 
 | Path | What |
