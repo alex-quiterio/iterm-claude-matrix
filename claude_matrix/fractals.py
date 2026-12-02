@@ -18,7 +18,13 @@ def _escape_time(z: np.ndarray, c, iters: int) -> tuple[np.ndarray, np.ndarray]:
     return smooth, alive
 
 
+# The images stay dark on purpose: at most about a third of full brightness, so no text color
+# in the palette sits close to the background behind it.
+MAX_BRIGHTNESS = 0.35
+
+
 def _phosphor(v: np.ndarray, blur: float) -> Image.Image:
+    v = v * MAX_BRIGHTNESS
     rgb = np.dstack([(v**3) * 70, v * 255, (v**2) * 110]).astype(np.uint8)
     img = Image.fromarray(rgb)
     return Image.blend(img, img.filter(ImageFilter.GaussianBlur(blur)), 0.4)
