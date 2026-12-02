@@ -57,6 +57,13 @@ The installer:
 Run `/config` and set **Notifications** to **iTerm2**. Claude Code then sends a macOS banner
 when it needs a permission or finishes a turn in a tab you are not looking at.
 
+### Warp, optional
+
+If Warp is installed, the installer also adds a **Claude Matrix** Warp theme with the same palette
+and background. Pick it in Warp: Settings → Appearance → Themes → **Claude Matrix**. If you use
+"Sync with OS", pick it as the dark theme. Warp has no scripting interface, so it gets the fixed
+background only, without the per-tab fractals or the Claude panel.
+
 ### Check that it works
 
 - Open a new tab: it turns green on black, and a fractal appears behind the text within a second
@@ -143,6 +150,7 @@ It:
 | `panel/index.html` | the panel page |
 | `profile/profile.json` | the profile template |
 | `launchd/agent.plist` | the login item template |
+| `warp/claude-matrix.yaml` | the Warp theme, copied to `~/.warp/themes/` |
 | `~/Library/Application Support/claude-matrix/` | the drawn images |
 | `~/Library/Logs/claude-matrix.log` | the agent's errors |
 

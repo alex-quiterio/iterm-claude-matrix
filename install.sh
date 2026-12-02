@@ -63,6 +63,13 @@ json.dump({"Profiles": [profile]}, open(target, "w"), indent=2)
 print(f"  profile '{name}'" + (f", inherits from '{parent}'" if parent else ""))
 EOF
 
+if [[ -d /Applications/Warp.app || -d "$HOME/.warp" ]]; then
+  say "Adding the Warp theme"
+  mkdir -p "$HOME/.warp/themes"
+  cp "$REPO/warp/claude-matrix.yaml" "$HOME/.warp/themes/claude-matrix.yaml"
+  cp "$DATA/background.png" "$HOME/.warp/themes/claude-matrix-background.png"
+fi
+
 say "Turning on iTerm's Python API"
 defaults write com.googlecode.iterm2 EnableAPIServer -bool true
 

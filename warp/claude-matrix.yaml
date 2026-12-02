@@ -1,0 +1,30 @@
+# Claude Matrix for Warp: the same palette and background as the iTerm profile.
+# install.sh copies this file and the background into ~/.warp/themes/.
+name: Claude Matrix
+accent: "#3CF07A"
+cursor: "#3CF07A"
+background: "#000000"
+foreground: "#3CF07A"
+details: darker
+background_image:
+  path: claude-matrix-background.png
+  opacity: 30
+terminal_colors:
+  normal:
+    black: "#0A0F0B"
+    red: "#FF6B6B"
+    green: "#3CF07A"
+    yellow: "#E6E66A"
+    blue: "#6CB6FF"
+    magenta: "#C3A6FF"
+    cyan: "#4FE0C8"
+    white: "#C8E6CF"
+  bright:
+    black: "#6B9A77"
+    red: "#FF9090"
+    green: "#7DFFA0"
+    yellow: "#F5F58C"
+    blue: "#9CCBFF"
+    magenta: "#D8C6FF"
+    cyan: "#8AF0DC"
+    white: "#EFFFF2"
