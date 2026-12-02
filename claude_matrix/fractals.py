@@ -18,9 +18,9 @@ def _escape_time(z: np.ndarray, c, iters: int) -> tuple[np.ndarray, np.ndarray]:
     return smooth, alive
 
 
-# The images stay dark on purpose: at most about a third of full brightness, so no text color
+# The images stay dark on purpose: at most about 60% of full brightness, so no text color
 # in the palette sits close to the background behind it.
-MAX_BRIGHTNESS = 0.35
+MAX_BRIGHTNESS = 0.6
 
 
 def _phosphor(v: np.ndarray, blur: float) -> Image.Image:
