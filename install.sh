@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Installs Claude Matrix: the iTerm profile, its fractal backgrounds and the Claude Live panel.
+# Installs Claude Matrix: the iTerm profile, its fractal backgrounds and the Operator Live panel.
 # Safe to run again: it updates the profile in place and restarts the agent.
 set -euo pipefail
 

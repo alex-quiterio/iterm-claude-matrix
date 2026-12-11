@@ -8,7 +8,7 @@ A green phosphor iTerm2 setup for working with Claude Code.
   against the background, and blue, magenta and cyan stay distinct from green.
 - **A fractal for every tab.** Each new tab gets its own random Julia set, drawn in about a second.
   Until it is ready, the profile's Mandelbrot background shows.
-- **Claude Live**, a panel in iTerm's Toolbelt. It shows your open Claude Code sessions (status,
+- **Operator Live**, a panel in iTerm's Toolbelt. It shows your open Claude Code sessions (status,
   branch, title, context use, model, last tool), today's tokens, cache hits and output per hour,
   the tools used most, and the latest agents. It reads Claude Code's local files under
   `~/.claude`, and nothing leaves your machine. It opens by itself when Claude Code starts in the
